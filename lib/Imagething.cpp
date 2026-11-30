@@ -31,7 +31,13 @@ struct BmpHeader{
 
 };
 
+struct Bitmap{
+    BmpHeader header;
+    BmpInfoHeader InfoHeader;
+    PixleData data;
+};
 #pragma pack(pop)
+
 
 struct PixleData{ // backward from RGB i guess
     MatrixRaw blue;
@@ -72,7 +78,7 @@ PixleData TestImage(){
     return temp;
 }
 
-void WriteImage(PixleData data,string name){
+void WriteImage(const PixleData& data,string name){
     BmpInfoHeader InfoHeader;
    
     BmpHeader BmpHeader;
@@ -105,6 +111,42 @@ void WriteImage(PixleData data,string name){
     
 
 
+}
+
+void WriteImage(const Bitmap& Bmp,string name){
+    PixleData data = Bmp.data;
+    BmpInfoHeader InfoHeader = Bmp.InfoHeader;
+   
+    BmpHeader BmpHeader = Bmp.header;
+
+    InfoHeader.width = data.blue[0].size();
+    InfoHeader.height = data.blue.size();
+    InfoHeader.sizeofThisHeader = static_cast<uint32_t>(sizeof(InfoHeader));
+
+    BmpHeader.pixleDataOffset = static_cast<uint32_t>( 14 + 40);
+
+    
+
+    uint32_t rowSize = (InfoHeader.width * 3 + 3) & ~3;
+    InfoHeader.rawBitmapDataSize = rowSize * InfoHeader.height;
+
+    BmpHeader.sizeOfBitmapFile = (14 + 40 + InfoHeader.rawBitmapDataSize);
+
+    ofstream fout(name, ios::binary);
+
+    fout.write((char *) &BmpHeader, 14);
+    fout.write((char *) &InfoHeader, 40);
+
+    for(int y = InfoHeader.height -1; y >= 0; y--){
+        for(int x = 0; x < InfoHeader.width; x++){
+            Pixle currentPixle = PixleDataMatrixtoPixle(data, y ,x);
+            fout.write((char *) &currentPixle, 3);
+        }
+    }
+}
+
+Bitmap ReadImage(string name){
+    ifstream input(name, ios::binary);
 }
 
 #endif
