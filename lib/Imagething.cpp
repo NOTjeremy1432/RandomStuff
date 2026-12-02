@@ -6,6 +6,9 @@
 #include <fstream>
 #include "Matrix.cpp"
 #include <string>
+#include <stdexcept>
+#include <vector>
+#include <cstdlib>
 
 
 #pragma pack(push, 1)
@@ -30,20 +33,20 @@ struct BmpHeader{
     uint32_t pixleDataOffset = 0; // sizeof(BmpInfoHdader) + sizeof(BmpHeader)
 
 };
-
-struct Bitmap{
-    BmpHeader header;
-    BmpInfoHeader InfoHeader;
-    PixleData data;
-};
 #pragma pack(pop)
 
-
-struct PixleData{ // backward from RGB i guess
+struct PixleData { // backward from RGB i guess
     MatrixRaw blue;
     MatrixRaw green;
     MatrixRaw red;
 };
+
+struct Bitmap {
+    BmpHeader header;
+    BmpInfoHeader InfoHeader;
+    PixleData data;
+};
+
 struct Pixle{
     uint8_t blue;
     uint8_t green;
@@ -101,11 +104,15 @@ void WriteImage(const PixleData& data,string name){
     fout.write((char *) &BmpHeader, 14);
     fout.write((char *) &InfoHeader, 40);
 
+    uint8_t paddingSize = rowSize - InfoHeader.width*3;
+    uint8_t padding[3] = {0,0,0};
+
     for(int y = InfoHeader.height -1; y >= 0; y--){
         for(int x = 0; x < InfoHeader.width; x++){
             Pixle currentPixle = PixleDataMatrixtoPixle(data, y ,x);
             fout.write((char *) &currentPixle, 3);
         }
+        fout.write((char *)padding, paddingSize);
     }
 
     
@@ -137,16 +144,62 @@ void WriteImage(const Bitmap& Bmp,string name){
     fout.write((char *) &BmpHeader, 14);
     fout.write((char *) &InfoHeader, 40);
 
+    uint8_t paddingSize = rowSize - InfoHeader.width*3;
+    uint8_t padding[3] = {0,0,0};
+
     for(int y = InfoHeader.height -1; y >= 0; y--){
         for(int x = 0; x < InfoHeader.width; x++){
             Pixle currentPixle = PixleDataMatrixtoPixle(data, y ,x);
             fout.write((char *) &currentPixle, 3);
         }
+        fout.write((char *)padding, paddingSize);
     }
 }
 
 Bitmap ReadImage(string name){
     ifstream input(name, ios::binary);
+    Bitmap BMP;
+    input.read((char*)&BMP.header,14);
+    input.read((char*)&BMP.InfoHeader,40);
+
+    if(BMP.InfoHeader.sizeofThisHeader != 40){
+        throw "BMP read error invalid header size";
+    }
+    
+    if(BMP.InfoHeader.colorDepth != 24){
+        throw "BMP read error invalid color depth != 24";
+    }
+    uint32_t rowSize = (BMP.InfoHeader.width * 3 + 3) & ~3;
+
+    BMP.data.blue.resize(BMP.InfoHeader.height, vector<double>(BMP.InfoHeader.width));
+    BMP.data.red.resize(BMP.InfoHeader.height, vector<double>(BMP.InfoHeader.width));
+    BMP.data.green.resize(BMP.InfoHeader.height, vector<double>(BMP.InfoHeader.width));
+
+    input.seekg(BMP.header.pixleDataOffset, ios::beg);
+
+    uint8_t padding[3];
+
+    uint8_t pix[3];
+
+    for (int y = 0; y < BMP.InfoHeader.height; y++){
+
+        int row = (BMP.InfoHeader.height > 0) ? BMP.InfoHeader.height - 1 - y : y;
+
+        for(int x = 0; x < BMP.InfoHeader.width; x++){
+            input.read((char*)pix, 3);
+
+            BMP.data.blue[row][x] = static_cast<double>(pix[0]);
+            BMP.data.red[row][x] = static_cast<double>(pix[1]);
+            BMP.data.green[row][x] = static_cast<double>(pix[2]);
+
+        }
+        int paddingSize = rowSize - BMP.InfoHeader.width * 3;
+
+        input.read((char*)padding, paddingSize);
+    }
+    return BMP;
 }
+
+
 
 #endif

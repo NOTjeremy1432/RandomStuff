@@ -37,6 +37,9 @@ int main() {
     cout << "Determinant via Gauusian Elimation: " << det << endl;
     WriteImage(TestImage(), "test.bmp");
 
+    WriteImage(ReadImage("test.bmp"), "Readtest.bmp");
+   
+
             }
         catch(string error) {
             cout << error; 
