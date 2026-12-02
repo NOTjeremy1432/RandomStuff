@@ -7,6 +7,9 @@ using namespace std;
 #include <string>
 #include <ostream>
 #include <cmath>
+#include <iostream>
+#include <thread>
+#include <algorithm>
 
 using MatrixRaw = vector<vector<double>>;
 
@@ -211,7 +214,7 @@ Matrix::~Matrix()
 {
 }
 
-MatrixRaw Identity(int x){
+MatrixRaw Identity(const int& x){
     MatrixRaw Identity(x, vector<double>(x, 0.0));
     for(int i = 0; i < x; i++){
         Identity[i][i] = 1.0;
@@ -292,6 +295,8 @@ MatrixRaw GaussianJordanElimination(const MatrixRaw& data){
     int pivotRow = 0;
 
     for (int pivotCol = 0; pivotCol < cols; pivotCol++) {
+
+        cout << pivotCol << " / " << cols << endl;
 
         if (pivotRow >= rows)
             break;
@@ -507,10 +512,11 @@ return determinant;
 MatrixRaw Invert(const MatrixRaw& data){
 
     if(data.size() != data[0].size()) throw "Matrix not Square";
-
-    if(DeterminatFast(data) == 0) throw "Matrix not invertable";  
-
+   // cout << "detfast" << endl;
+   // if(DeterminatFast(data) == 0) throw "Matrix not invertable";  
+    //cout << "Started append" << endl;
     MatrixRaw Invert = Append(data, Identity(data.size()));
+    cout << "Appeded identy matrix" << endl;
 
    Invert = GaussianJordanElimination(Invert);
 
@@ -519,6 +525,103 @@ MatrixRaw Invert(const MatrixRaw& data){
     return Invert;
 
     }
+
+MatrixRaw AiInvert(const MatrixRaw& data){
+
+    if(data.empty())
+        throw invalid_argument("Empty matrix");
+
+    int n = data.size();
+
+    // Check square matrix
+    for(const auto& row : data){
+        if(row.size() != n)
+            throw invalid_argument("Matrix must be square");
+    }
+
+    // Create augmented matrix [A | I]
+    MatrixRaw result = Append(data, Identity(n));
+
+    int cols = n * 2;
+
+    for(int pivotCol = 0; pivotCol < n; pivotCol++){
+
+            cout << pivotCol << " / " << n << endl;
+
+        // Partial pivoting
+        int swapRow = pivotCol;
+
+        for(int row = pivotCol + 1; row < n; row++){
+            if(abs(result[row][pivotCol]) >
+               abs(result[swapRow][pivotCol])){
+                swapRow = row;
+            }
+        }
+
+        // Check for singular matrix
+        if(abs(result[swapRow][pivotCol]) <= EPSILON)
+            throw runtime_error("Matrix is not invertible");
+
+        // Swap rows
+        if(swapRow != pivotCol)
+            RowSwap(pivotCol, swapRow, result);
+
+        // Normalize pivot row
+        double pivot = result[pivotCol][pivotCol];
+
+        for(int col = 0; col < cols; col++){
+            result[pivotCol][col] /= pivot;
+        }
+
+        // Eliminate other rows
+        unsigned int threadCount = 
+    std::thread::hardware_concurrency();
+
+if(threadCount == 0)
+    threadCount = 2;
+
+threadCount = std::min(threadCount, (unsigned int)n);
+
+vector<thread> threads;
+
+for(unsigned int t = 0; t < threadCount; t++){
+
+    threads.emplace_back([&, t](){
+
+        for(int row = t; row < n; row += threadCount){
+
+            if(row == pivotCol)
+                continue;
+
+            double factor = result[row][pivotCol];
+
+            for(int col = 0; col < cols; col++){
+
+                result[row][col] -=
+                    factor * result[pivotCol][col];
+
+            }
+        }
+    });
+}
+
+// Wait for all threads to finish
+for(auto& thread : threads){
+    thread.join();
+}
+    }
+
+    // Extract right half of augmented matrix
+    MatrixRaw inverse(n, vector<double>(n));
+
+    for(int row = 0; row < n; row++){
+        for(int col = 0; col < n; col++){
+            inverse[row][col] = result[row][col+n];
+        }
+    }
+
+    return inverse;
+}
 
 MatrixRaw Transpose(const MatrixRaw& data){
     

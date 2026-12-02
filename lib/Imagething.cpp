@@ -189,8 +189,9 @@ Bitmap ReadImage(string name){
             input.read((char*)pix, 3);
 
             BMP.data.blue[row][x] = static_cast<double>(pix[0]);
-            BMP.data.red[row][x] = static_cast<double>(pix[1]);
-            BMP.data.green[row][x] = static_cast<double>(pix[2]);
+            BMP.data.green[row][x] = static_cast<double>(pix[1]);
+            BMP.data.red[row][x] = static_cast<double>(pix[2]);
+            
 
         }
         int paddingSize = rowSize - BMP.InfoHeader.width * 3;
